@@ -80,6 +80,13 @@
 
   function frame() {
     const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (w < 40 || h < 40) { requestAnimationFrame(frame); return; }
+    const dpr = Math.max(1, devicePixelRatio || 1);
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, w, h);
 
     // 淡网格
@@ -88,10 +95,10 @@
     for (let x = 24; x < w; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
     for (let y = 24; y < h; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
 
-    const cx = Math.min(w * 0.27, 175);
+    const cx = Math.max(46, Math.min(w * 0.27, 175));
     const cy = h * 0.5;
-    const baseR = Math.min(cx - 24, h * 0.34, 96);
-    const waveX = Math.min(cx + baseR + 48, w * 0.48);
+    const baseR = Math.max(14, Math.min(cx - 18, h * 0.34, 96));
+    const waveX = Math.min(cx + baseR + 36, w * 0.5);
 
     // 坐标基准线
     ctx.strokeStyle = 'rgba(100,116,139,0.28)';
