@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拉格朗日中值定理切线演示</title>
+<meta name="motu-code" content="102">
+<meta name="motu-aliases" content="lagrange,mvt">
+<meta name="motu-tags" content="数学,微积分">
+<meta name="motu-desc" content="拖动区间端点 a、b，实时观察割线与平行切点 ξ 的几何意义">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #fbfbfd; color: #181a20; font: 12.5px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+  .app { display: flex; flex-direction: column; height: 100%; }
+  .bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 7px 10px; border-bottom: 1px solid rgba(15,23,42,0.08); background: #fff;
+  }
+  label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: #334155; }
+  select { height: 26px; padding: 0 8px; border-radius: 7px; border: 1px solid #cbd5e1; background: #fff; font-size: 12px; }
+  input[type=range] { width: 78px; accent-color: #2563eb; }
+  .chip {
+    padding: 2px 8px; border-radius: 999px; background: #eef4ff; color: #1d4ed8;
+    font-weight: 600; font-variant-numeric: tabular-nums;
+  }
+  canvas { flex: 1; width: 100%; min-height: 0; display: block; touch-action: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <label>函数
+      <select id="fn">
+        <option value="cubic">f(x) = 0.25x³ − x</option>
+        <option value="sin">f(x) = 1.6 sin(x)</option>
+        <option value="quad">f(x) = 0.4x² − 0.6x</option>
+      </select>
+    </label>
+    <label>a <input id="a" type="range" min="-2.6" max="1.6" step="0.05" value="-1.8"></label>
+    <label>b <input id="b" type="range" min="-1.2" max="2.8" step="0.05" value="2.1"></label>
+    <span class="chip" id="info"></span>
+  </div>
+  <canvas id="c"></canvas>
+</div>
+<script>
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const fnEl = document.getElementById('fn');
+  const aEl = document.getElementById('a');
+  const bEl = document.getElementById('b');
+  const infoEl = document.getElementById('info');
+
+  const FNS = {
+    cubic: { f: (x) => 0.25 * x * x * x - x, df: (x) => 0.75 * x * x - 1 },
+    sin: { f: (x) => 1.6 * Math.sin(x), df: (x) => 1.6 * Math.cos(x) },
+    quad: { f: (x) => 0.4 * x * x - 0.6 * x, df: (x) => 0.8 * x - 0.6 }
+  };
+
+  function findXi(df, a, b, slope) {
+    // 扫描 + 二分查找区间 (a, b) 内满足 df(x) = slope 的根
+    const roots = [];
+    const N = 80;
+    const step = (b - a) / N;
+    let prevX = a + 1e-4, prevV = df(prevX) - slope;
+    for (let i = 1; i <= N; i++) {
+      const x = a + i * step;
+      const v = df(x) - slope;
+      if (prevV === 0 || prevV * v <= 0) {
+        let lo = prevX, hi = x, vlo = prevV;
+        for (let k = 0; k < 28; k++) {
+          const mid = (lo + hi) / 2;
+          const vm = df(mid) - slope;
+          if (vlo * vm <= 0) hi = mid; else { lo = mid; vlo = vm; }
+        }
+        const r = (lo + hi) / 2;
+        if (r > a + 1e-3 && r < b - 1e-3 && !roots.some((u) => Math.abs(u - r) < 0.05)) roots.push(r);
+      }
+      prevX = x; prevV = v;
+    }
+    return roots;
+  }
+
+  function draw() {
+    const dpr = Math.max(1, devicePixelRatio || 1);
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) {
+      canvas.width = Math.round(w * dpr);
+      canvas.height = Math.round(h * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.clearRect(0, 0, w, h);
+
+    const xMin = -3.4, xMax = 3.4, yMin = -2.8, yMax = 2.8;
+    const toX = (x) => ((x - xMin) / (xMax - xMin)) * w;
+    const toY = (y) => h - ((y - yMin) / (yMax - yMin)) * h;
+
+    // 坐标网格
+    ctx.strokeStyle = 'rgba(148,163,184,0.16)';
+    ctx.lineWidth = 1;
+    for (let gx = -3; gx <= 3; gx++) { ctx.beginPath(); ctx.moveTo(toX(gx), 0); ctx.lineTo(toX(gx), h); ctx.stroke(); }
+    for (let gy = -2; gy <= 2; gy++) { ctx.beginPath(); ctx.moveTo(0, toY(gy)); ctx.lineTo(w, toY(gy)); ctx.stroke(); }
+    ctx.strokeStyle = '#94a3b8';
+    ctx.beginPath(); ctx.moveTo(0, toY(0)); ctx.lineTo(w, toY(0)); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(toX(0), 0); ctx.lineTo(toX(0), h); ctx.stroke();
+
+    const { f, df } = FNS[fnEl.value];
+    let a = Number(aEl.value), b = Number(bEl.value);
+    if (b - a < 0.3) { b = a + 0.3; bEl.value = b.toFixed(2); }
+
+    // 区间阴影
+    ctx.fillStyle = 'rgba(37,99,235,0.06)';
+    ctx.fillRect(toX(a), 0, toX(b) - toX(a), h);
+
+    // 函数曲线
+    ctx.strokeStyle = '#2563eb';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    for (let px = 0; px <= w; px += 2) {
+      const x = xMin + (px / w) * (xMax - xMin);
+      const py = toY(f(x));
+      if (px === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+    }
+    ctx.stroke();
+
+    // 割线 (a, f(a)) -> (b, f(b))
+    const fa = f(a), fb = f(b);
+    const k = (fb - fa) / (b - a);
+    ctx.strokeStyle = '#0f766e';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(toX(a), toY(fa));
+    ctx.lineTo(toX(b), toY(fb));
+    ctx.stroke();
+
+    // 平行切线（所有中值点 ξ）
+    const xis = findXi(df, a, b, k);
+    for (const xi of xis) {
+      const fxi = f(xi);
+      const span = 1.05;
+      ctx.strokeStyle = '#d97706';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(toX(xi - span), toY(fxi - k * span));
+      ctx.lineTo(toX(xi + span), toY(fxi + k * span));
+      ctx.stroke();
+
+      ctx.save();
+      ctx.setLineDash([3, 3]);
+      ctx.strokeStyle = 'rgba(217,119,6,0.55)';
+      ctx.beginPath(); ctx.moveTo(toX(xi), toY(fxi)); ctx.lineTo(toX(xi), toY(0)); ctx.stroke();
+      ctx.restore();
+
+      ctx.fillStyle = '#d97706';
+      ctx.beginPath(); ctx.arc(toX(xi), toY(fxi), 5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(`ξ=${xi.toFixed(2)}`, toX(xi) + 7, toY(fxi) - 7);
+    }
+
+    // 端点 A、B
+    for (const [label, x, y] of [['a', a, fa], ['b', b, fb]]) {
+      ctx.fillStyle = '#0f766e';
+      ctx.beginPath(); ctx.arc(toX(x), toY(y), 5, 0, Math.PI * 2); ctx.fill();
+      ctx.font = 'bold 12px sans-serif';
+      ctx.fillText(`${label}=${x.toFixed(1)}`, toX(x) + 6, toY(y) + 14);
+    }
+
+    infoEl.textContent = `割线斜率 k = ${k.toFixed(2)} · 中值点 ξ = ${xis.map((v) => v.toFixed(2)).join(', ') || '—'}`;
+  }
+
+  fnEl.onchange = aEl.oninput = bEl.oninput = draw;
+  addEventListener('resize', draw);
+  draw();
+</script>
+</body>
+</html>

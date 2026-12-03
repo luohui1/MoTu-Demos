@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>双摆混沌运动模拟</title>
+<meta name="motu-code" content="103">
+<meta name="motu-aliases" content="pendulum,chaos">
+<meta name="motu-tags" content="物理,动力学,动画">
+<meta name="motu-desc" content="RK4 数值积分对比两个仅差 0.01 rad 初始角的双摆，直观展示蝴蝶效应">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0f172a; color: #e2e8f0; font: 12.5px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+  .app { display: flex; flex-direction: column; height: 100%; }
+  .bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 7px 10px; border-bottom: 1px solid rgba(148,163,184,0.18); background: #1e293b;
+  }
+  label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: #cbd5e1; }
+  button {
+    height: 26px; padding: 0 9px; border-radius: 7px; border: 1px solid rgba(148,163,184,0.3);
+    background: #334155; color: #f8fafc; font-size: 12px; cursor: pointer;
+  }
+  button.primary { background: #3b82f6; border-color: #3b82f6; }
+  input[type=range] { width: 78px; accent-color: #60a5fa; }
+  canvas { flex: 1; width: 100%; min-height: 0; display: block; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <label>初角 <input id="ang" type="range" min="40" max="175" value="130"><span id="angVal">130°</span></label>
+    <label><input id="twin" type="checkbox" checked> 对比组（+0.01 rad）</label>
+    <button id="toggle" class="primary" type="button">暂停</button>
+    <button id="reset" type="button">重新释放</button>
+  </div>
+  <canvas id="c"></canvas>
+</div>
+<script>
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const angEl = document.getElementById('ang');
+  const angVal = document.getElementById('angVal');
+  const twinEl = document.getElementById('twin');
+  const toggleBtn = document.getElementById('toggle');
+  const resetBtn = document.getElementById('reset');
+
+  let playing = true;
+  const g = 9.81, L1 = 1, L2 = 1, m1 = 1, m2 = 1;
+  let bobs = [];
+
+  function makeBob(a1, a2, color) {
+    return { a1, a2, v1: 0, v2: 0, color, trail: [] };
+  }
+  function reset() {
+    const rad = (Number(angEl.value) * Math.PI) / 180;
+    angVal.textContent = angEl.value + '°';
+    bobs = [
+      makeBob(rad, rad * 0.9, '#38bdf8'),
+      makeBob(rad + 0.01, rad * 0.9, '#fb7185')
+    ];
+  }
+
+  function deriv(s) {
+    const [a1, a2, v1, v2] = s;
+    const d = a1 - a2;
+    const den = 2 * m1 + m2 - m2 * Math.cos(2 * d);
+    const dv1 = (-g * (2 * m1 + m2) * Math.sin(a1) - m2 * g * Math.sin(a1 - 2 * a2)
+      - 2 * Math.sin(d) * m2 * (v2 * v2 * L2 + v1 * v1 * L1 * Math.cos(d))) / (L1 * den);
+    const dv2 = (2 * Math.sin(d) * (v1 * v1 * L1 * (m1 + m2) + g * (m1 + m2) * Math.cos(a1)
+      + v2 * v2 * L2 * m2 * Math.cos(d))) / (L2 * den);
+    return [v1, v2, dv1, dv2];
+  }
+  function step(b, dt) {
+    const s = [b.a1, b.a2, b.v1, b.v2];
+    const k1 = deriv(s);
+    const k2 = deriv(s.map((v, i) => v + 0.5 * dt * k1[i]));
+    const k3 = deriv(s.map((v, i) => v + 0.5 * dt * k2[i]));
+    const k4 = deriv(s.map((v, i) => v + dt * k3[i]));
+    b.a1 += (dt / 6) * (k1[0] + 2 * k2[0] + 2 * k3[0] + k4[0]);
+    b.a2 += (dt / 6) * (k1[1] + 2 * k2[1] + 2 * k3[1] + k4[1]);
+    b.v1 += (dt / 6) * (k1[2] + 2 * k2[2] + 2 * k3[2] + k4[2]);
+    b.v2 += (dt / 6) * (k1[3] + 2 * k2[3] + 2 * k3[3] + k4[3]);
+  }
+
+  function resize() {
+    const dpr = Math.max(1, devicePixelRatio || 1);
+    canvas.width = Math.round(canvas.clientWidth * dpr);
+    canvas.height = Math.round(canvas.clientHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  addEventListener('resize', resize);
+  resize();
+  reset();
+
+  angEl.oninput = reset;
+  resetBtn.onclick = reset;
+  toggleBtn.onclick = () => { playing = !playing; toggleBtn.textContent = playing ? '暂停' : '继续'; };
+
+  function frame() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+    const ox = w / 2, oy = h * 0.42;
+    const scale = Math.min(w, h) * 0.23;
+    const active = twinEl.checked ? bobs : [bobs[0]];
+
+    for (const b of active) {
+      if (playing) { step(b, 0.012); step(b, 0.012); }
+      const x1 = ox + scale * Math.sin(b.a1);
+      const y1 = oy + scale * Math.cos(b.a1);
+      const x2 = x1 + scale * Math.sin(b.a2);
+      const y2 = y1 + scale * Math.cos(b.a2);
+      if (playing) {
+        b.trail.push([x2, y2]);
+        if (b.trail.length > 240) b.trail.shift();
+      }
+      for (let i = 1; i < b.trail.length; i++) {
+        ctx.strokeStyle = b.color;
+        ctx.globalAlpha = (i / b.trail.length) * 0.72;
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(b.trail[i - 1][0], b.trail[i - 1][1]);
+        ctx.lineTo(b.trail[i][0], b.trail[i][1]);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+      ctx.strokeStyle = 'rgba(226,232,240,0.65)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(ox, oy); ctx.lineTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+
+      ctx.fillStyle = '#e2e8f0';
+      ctx.beginPath(); ctx.arc(x1, y1, 4.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = b.color;
+      ctx.beginPath(); ctx.arc(x2, y2, 6, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = '#94a3b8';
+    ctx.beginPath(); ctx.arc(ox, oy, 3.5, 0, Math.PI * 2); ctx.fill();
+    requestAnimationFrame(frame);
+  }
+  frame();
+</script>
+</body>
+</html>

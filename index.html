@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>墨图 HTML 演示动画库</title>
+<style>
+  :root {
+    --bg: #f6f7fb;
+    --card: #ffffff;
+    --paper: #f9fafc;
+    --text: #181a20;
+    --sub: #5b6270;
+    --muted: #8a92a3;
+    --line: rgba(15, 23, 42, 0.09);
+    --accent: #2563eb;
+    --accent-soft: #eef4ff;
+    --green: #0f766e;
+    --green-soft: #ecfdf5;
+    --violet: #6d28d9;
+    --violet-soft: #f3e8ff;
+    --shadow: 0 6px 20px rgba(15, 23, 42, 0.06);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 56px; }
+  header {
+    display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between;
+    gap: 16px; margin-bottom: 22px;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .mark {
+    width: 42px; height: 42px; border-radius: 13px;
+    background: var(--text); color: #fff;
+    display: grid; place-items: center; font-weight: 800; font-size: 19px;
+  }
+  h1 { margin: 0; font-size: 21px; letter-spacing: -0.02em; }
+  .subtitle { margin: 2px 0 0; font-size: 13px; color: var(--sub); }
+  .hub-bar {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px; border-radius: 12px;
+    background: var(--card); border: 1px solid var(--line); font-size: 12px; color: var(--sub);
+  }
+  .hub-bar code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--text); }
+  .controls {
+    display: flex; flex-wrap: wrap; gap: 10px; align-items: center;
+    margin-bottom: 20px;
+  }
+  .search {
+    flex: 1 1 260px; height: 40px; padding: 0 14px;
+    border-radius: 12px; border: 1px solid var(--line);
+    background: var(--card); color: var(--text); font-size: 14px; outline: none;
+  }
+  .search:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12); }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; }
+  .tag-btn {
+    height: 32px; padding: 0 12px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--card); color: var(--sub);
+    font-size: 12.5px; cursor: pointer; font-weight: 500;
+  }
+  .tag-btn.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .grid {
+    display: grid; gap: 16px;
+    grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  }
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: 18px;
+    padding: 16px; box-shadow: var(--shadow);
+    display: flex; flex-direction: column; gap: 12px;
+    transition: transform 0.15s ease, border-color 0.15s ease;
+  }
+  .card:hover { transform: translateY(-2px); border-color: rgba(37, 99, 235, 0.35); }
+  .card-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .code-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 11px; border-radius: 10px;
+    background: var(--accent-soft); color: var(--accent);
+    font: 700 15px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+    letter-spacing: 0.02em;
+  }
+  .mode-badge {
+    font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 999px;
+  }
+  .mode-offline { background: var(--green-soft); color: var(--green); }
+  .mode-online { background: var(--violet-soft); color: var(--violet); }
+  .title { margin: 0; font-size: 16px; font-weight: 700; }
+  .desc { margin: 0; font-size: 13px; color: var(--sub); flex: 1; }
+  .meta-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 11.5px; color: var(--muted); }
+  .chip { padding: 2px 8px; border-radius: 999px; background: var(--paper); border: 1px solid var(--line); color: var(--sub); }
+  .actions { display: flex; gap: 8px; padding-top: 4px; }
+  .btn {
+    flex: 1; height: 34px; border-radius: 10px; border: 1px solid var(--line);
+    background: var(--paper); color: var(--text); font-size: 12.5px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    text-decoration: none;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn-primary:hover { background: #1d4ed8; color: #fff; }
+  .empty { text-align: center; padding: 56px 20px; color: var(--muted); }
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(15, 23, 42, 0.48);
+    backdrop-filter: blur(6px); display: none; place-items: center; padding: 18px; z-index: 100;
+  }
+  .modal-bg.open { display: grid; }
+  .modal {
+    width: min(920px, 100%); height: min(640px, 90vh);
+    background: var(--card); border-radius: 20px; overflow: hidden;
+    display: flex; flex-direction: column; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.28);
+  }
+  .modal-head {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    padding: 12px 16px; border-bottom: 1px solid var(--line);
+  }
+  .modal iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+  .toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%);
+    background: rgba(24, 26, 32, 0.92); color: #fff; padding: 8px 16px;
+    border-radius: 999px; font-size: 13px; opacity: 0; pointer-events: none;
+    transition: opacity 0.2s ease; z-index: 200;
+  }
+  .toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <div class="mark">墨</div>
+      <div>
+        <h1 id="siteTitle">墨图 HTML 演示动画库</h1>
+        <p class="subtitle" id="siteDesc">在平板端墨图里打开「插入 → 口令导入演示」，输入下方口令码即可直接嵌入画布</p>
+      </div>
+    </div>
+    <div class="hub-bar">
+      <span>库地址</span>
+      <code id="hubUrl"></code>
+      <button class="tag-btn" style="height:26px;padding:0 9px;font-size:11.5px" id="copyHub">复制</button>
+    </div>
+  </header>
+
+  <div class="controls">
+    <input class="search" id="search" type="search" placeholder="输入口令（如 101、fourier）、标题或标签筛选…">
+    <div class="tags" id="tags"></div>
+  </div>
+
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden>没有匹配的演示动画</div>
+</div>
+
+<div class="modal-bg" id="modal">
+  <div class="modal">
+    <div class="modal-head">
+      <div style="display:flex;align-items:center;gap:10px;min-width:0">
+        <span class="code-pill" id="mCode"></span>
+        <strong id="mTitle" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"></strong>
+      </div>
+      <div style="display:flex;gap:8px">
+        <button class="tag-btn" id="mCopy">复制口令</button>
+        <a class="tag-btn" id="mOpen" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;text-decoration:none">新窗口打开</a>
+        <button class="tag-btn" id="mClose">关闭</button>
+      </div>
+    </div>
+    <iframe id="mFrame" sandbox="allow-scripts allow-forms allow-same-origin allow-popups"></iframe>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+  const hub = new URL('./', location.href).href;
+  document.getElementById('hubUrl').textContent = hub;
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+  function toast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+  }
+  async function copyText(txt, tip) {
+    try { await navigator.clipboard.writeText(txt); toast(tip); }
+    catch { prompt('请复制：', txt); }
+  }
+  document.getElementById('copyHub').onclick = () => copyText(hub, '已复制演示库地址');
+
+  let allItems = [];
+  let activeTag = '全部';
+  const grid = document.getElementById('grid');
+  const empty = document.getElementById('empty');
+  const search = document.getElementById('search');
+  const tagsEl = document.getElementById('tags');
+  const modal = document.getElementById('modal');
+  const mFrame = document.getElementById('mFrame');
+  let previewItem = null;
+
+  function openPreview(item) {
+    previewItem = item;
+    document.getElementById('mCode').textContent = item.code;
+    document.getElementById('mTitle').textContent = item.title;
+    const url = new URL(item.path, hub).href;
+    document.getElementById('mOpen').href = url;
+    mFrame.src = url;
+    modal.classList.add('open');
+  }
+  function closePreview() {
+    modal.classList.remove('open');
+    mFrame.src = 'about:blank';
+  }
+  document.getElementById('mClose').onclick = closePreview;
+  document.getElementById('mCopy').onclick = () => previewItem && copyText(previewItem.code, `已复制口令 ${previewItem.code}`);
+  modal.onclick = (e) => { if (e.target === modal) closePreview(); };
+  addEventListener('keydown', (e) => { if (e.key === 'Escape') closePreview(); });
+
+  function renderTags() {
+    const tagSet = new Set(['全部']);
+    allItems.forEach((it) => (it.tags || []).forEach((t) => tagSet.add(t)));
+    tagsEl.innerHTML = '';
+    for (const tag of tagSet) {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'tag-btn' + (tag === activeTag ? ' active' : '');
+      btn.textContent = tag;
+      btn.onclick = () => { activeTag = tag; renderTags(); renderGrid(); };
+      tagsEl.appendChild(btn);
+    }
+  }
+
+  function renderGrid() {
+    const q = search.value.trim().toLowerCase();
+    const list = allItems.filter((it) => {
+      if (activeTag !== '全部' && !(it.tags || []).includes(activeTag)) return false;
+      if (!q) return true;
+      return [it.code, ...(it.aliases || []), it.title, it.description, ...(it.tags || [])]
+        .join(' ').toLowerCase().includes(q);
+    });
+    grid.innerHTML = '';
+    empty.hidden = list.length > 0;
+    for (const it of list) {
+      const card = document.createElement('article');
+      card.className = 'card';
+      const aliasHtml = (it.aliases || []).map((a) => `<span class="chip">${a}</span>`).join('');
+      const tagHtml = (it.tags || []).map((t) => `<span class="chip">#${t}</span>`).join('');
+      card.innerHTML = `
+        <div class="card-top">
+          <span class="code-pill" title="在墨图平板端输入此口令即可导入">${it.code}</span>
+          <span class="mode-badge ${it.mode === 'offline' ? 'mode-offline' : 'mode-online'}">
+            ${it.mode === 'offline' ? '离线单文件' : '在线静态页'}
+          </span>
+        </div>
+        <h2 class="title"></h2>
+        <p class="desc"></p>
+        <div class="meta-row">${aliasHtml}${tagHtml}</div>
+        <div class="actions">
+          <button type="button" class="btn btn-primary" data-copy>复制口令 ${it.code}</button>
+          <button type="button" class="btn" data-preview>实时预览</button>
+        </div>
+      `;
+      card.querySelector('.title').textContent = it.title;
+      card.querySelector('.desc').textContent = it.description || it.path;
+      card.querySelector('[data-copy]').onclick = () => copyText(it.code, `已复制口令 ${it.code}，去平板输入即可导入`);
+      card.querySelector('[data-preview]').onclick = () => openPreview(it);
+      grid.appendChild(card);
+    }
+  }
+
+  search.oninput = renderGrid;
+  fetch('./catalog.json', { cache: 'no-cache' })
+    .then((r) => r.json())
+    .then((data) => {
+      if (data.siteTitle) document.getElementById('siteTitle').textContent = data.siteTitle;
+      if (data.description) document.getElementById('siteDesc').textContent = data.description;
+      allItems = Array.isArray(data.items) ? data.items : [];
+      renderTags();
+      renderGrid();
+    })
+    .catch(() => {
+      empty.hidden = false;
+      empty.textContent = '目录 catalog.json 加载失败，请稍后刷新';
+    });
+</script>
+</body>
+</html>

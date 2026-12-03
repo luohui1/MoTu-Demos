@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>洛伦兹吸引子三维轨迹</title>
+<meta name="motu-code" content="104">
+<meta name="motu-aliases" content="lorenz,3d">
+<meta name="motu-tags" content="数学,物理,3D">
+<meta name="motu-desc" content="拖动旋转三维相空间，调节参数 ρ 观察混沌蝴蝶吸引子演化（多文件在线演示）">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #090d1a; color: #e2e8f0; font: 12.5px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+  .app { display: flex; flex-direction: column; height: 100%; }
+  .bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 7px 10px; border-bottom: 1px solid rgba(148,163,184,0.16); background: #111827;
+  }
+  label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: #cbd5e1; }
+  input[type=range] { width: 80px; accent-color: #a78bfa; }
+  button {
+    height: 26px; padding: 0 9px; border-radius: 7px; border: 1px solid rgba(148,163,184,0.3);
+    background: #1f2937; color: #f8fafc; font-size: 12px; cursor: pointer;
+  }
+  canvas { flex: 1; width: 100%; min-height: 0; display: block; cursor: grab; touch-action: none; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <label>ρ <input id="rho" type="range" min="14" max="36" step="0.5" value="28"><span id="rhoVal">28.0</span></label>
+    <label><input id="autoRot" type="checkbox" checked> 自动旋转</label>
+    <button id="reset" type="button">重置轨迹</button>
+    <span style="font-size:11px;color:#94a3b8">拖动画面可 3D 旋转</span>
+  </div>
+  <canvas id="c"></canvas>
+</div>
+<script src="./renderer.js"></script>
+</body>
+</html>

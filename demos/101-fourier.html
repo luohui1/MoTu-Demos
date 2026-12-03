@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>傅里叶级数波形叠加</title>
+<meta name="motu-code" content="101">
+<meta name="motu-aliases" content="fourier,fft">
+<meta name="motu-tags" content="数学,微积分,动画">
+<meta name="motu-desc" content="旋转本轮叠加逼近方波、锯齿波与三角波，实时调节谐波阶数 N">
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #fbfbfd; color: #181a20; font: 12.5px/1.4 -apple-system, BlinkMacSystemFont, "PingFang SC", sans-serif; }
+  .app { display: flex; flex-direction: column; height: 100%; }
+  .bar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 7px 10px; border-bottom: 1px solid rgba(15,23,42,0.08); background: #fff;
+  }
+  label { display: inline-flex; align-items: center; gap: 5px; font-weight: 600; color: #334155; }
+  select, button {
+    height: 26px; padding: 0 8px; border-radius: 7px; border: 1px solid #cbd5e1;
+    background: #fff; color: #1e293b; font-size: 12px; cursor: pointer;
+  }
+  button.primary { background: #2563eb; border-color: #2563eb; color: #fff; }
+  input[type=range] { width: 88px; accent-color: #2563eb; }
+  .val { font-variant-numeric: tabular-nums; color: #2563eb; min-width: 24px; }
+  canvas { flex: 1; width: 100%; min-height: 0; display: block; }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="bar">
+    <label>波形
+      <select id="wave">
+        <option value="square">方波</option>
+        <option value="sawtooth">锯齿波</option>
+        <option value="triangle">三角波</option>
+      </select>
+    </label>
+    <label>谐波 N <input id="terms" type="range" min="1" max="15" value="5"><span class="val" id="termsVal">5</span></label>
+    <label>速度 <input id="speed" type="range" min="0.2" max="2.5" step="0.1" value="1"><span class="val" id="speedVal">1.0</span></label>
+    <button id="toggle" class="primary" type="button">暂停</button>
+    <button id="reset" type="button">重置</button>
+  </div>
+  <canvas id="c"></canvas>
+</div>
+<script>
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d');
+  const waveEl = document.getElementById('wave');
+  const termsEl = document.getElementById('terms');
+  const speedEl = document.getElementById('speed');
+  const termsVal = document.getElementById('termsVal');
+  const speedVal = document.getElementById('speedVal');
+  const toggleBtn = document.getElementById('toggle');
+  const resetBtn = document.getElementById('reset');
+
+  let t = 0, playing = true, trail = [];
+  function resize() {
+    const dpr = Math.max(1, devicePixelRatio || 1);
+    canvas.width = Math.round(canvas.clientWidth * dpr);
+    canvas.height = Math.round(canvas.clientHeight * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  addEventListener('resize', resize);
+  resize();
+
+  function coeff(kind, k) {
+    if (kind === 'square') { const n = 2 * k + 1; return { n, r: 4 / (n * Math.PI) }; }
+    if (kind === 'sawtooth') { const n = k + 1; return { n, r: (2 * (k % 2 ? -1 : 1)) / (n * Math.PI) }; }
+    const n = 2 * k + 1;
+    return { n, r: (8 * (k % 2 ? -1 : 1)) / (n * n * Math.PI * Math.PI) };
+  }
+
+  termsEl.oninput = () => { termsVal.textContent = termsEl.value; trail = []; };
+  speedEl.oninput = () => { speedVal.textContent = Number(speedEl.value).toFixed(1); };
+  waveEl.onchange = () => { trail = []; };
+  toggleBtn.onclick = () => { playing = !playing; toggleBtn.textContent = playing ? '暂停' : '继续'; };
+  resetBtn.onclick = () => { t = 0; trail = []; };
+
+  function frame() {
+    const w = canvas.clientWidth, h = canvas.clientHeight;
+    ctx.clearRect(0, 0, w, h);
+
+    // 淡网格
+    ctx.strokeStyle = 'rgba(148,163,184,0.14)';
+    ctx.lineWidth = 1;
+    for (let x = 24; x < w; x += 24) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke(); }
+    for (let y = 24; y < h; y += 24) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke(); }
+
+    const cx = Math.min(w * 0.27, 175);
+    const cy = h * 0.5;
+    const baseR = Math.min(cx - 24, h * 0.34, 96);
+    const waveX = Math.min(cx + baseR + 48, w * 0.48);
+
+    // 坐标基准线
+    ctx.strokeStyle = 'rgba(100,116,139,0.28)';
+    ctx.beginPath(); ctx.moveTo(waveX, cy); ctx.lineTo(w - 14, cy); ctx.stroke();
+
+    const N = Number(termsEl.value);
+    const kind = waveEl.value;
+    let x = cx, y = cy;
+
+    for (let k = 0; k < N; k++) {
+      const { n, r } = coeff(kind, k);
+      const rad = Math.abs(r) * baseR;
+      const px = x, py = y;
+      const angle = n * t + (r < 0 ? Math.PI : 0);
+      x += rad * Math.cos(angle);
+      y += rad * Math.sin(angle);
+
+      ctx.strokeStyle = k === 0 ? 'rgba(37,99,235,0.35)' : 'rgba(100,116,139,0.24)';
+      ctx.lineWidth = 1.2;
+      ctx.beginPath(); ctx.arc(px, py, rad, 0, Math.PI * 2); ctx.stroke();
+
+      ctx.strokeStyle = k === 0 ? '#2563eb' : '#0f766e';
+      ctx.lineWidth = k === 0 ? 2 : 1.4;
+      ctx.beginPath(); ctx.moveTo(px, py); ctx.lineTo(x, y); ctx.stroke();
+    }
+
+    if (playing) {
+      trail.unshift(y);
+      const maxPts = Math.max(40, Math.floor(w - waveX - 16));
+      if (trail.length > maxPts) trail.length = maxPts;
+      t += 0.025 * Number(speedEl.value);
+    }
+
+    // 水平投影虚线
+    ctx.save();
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = 'rgba(220,38,38,0.6)';
+    ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(waveX, y); ctx.stroke();
+    ctx.restore();
+
+    // 合成波曲线
+    ctx.strokeStyle = '#2563eb';
+    ctx.lineWidth = 2.4;
+    ctx.beginPath();
+    for (let i = 0; i < trail.length; i++) {
+      const wx = waveX + i;
+      if (i === 0) ctx.moveTo(wx, trail[i]);
+      else ctx.lineTo(wx, trail[i]);
+    }
+    ctx.stroke();
+
+    // 端点亮圆
+    ctx.fillStyle = '#dc2626';
+    ctx.beginPath(); ctx.arc(x, y, 3.8, 0, Math.PI * 2); ctx.fill();
+    ctx.beginPath(); ctx.arc(waveX, y, 4.2, 0, Math.PI * 2); ctx.fill();
+
+    requestAnimationFrame(frame);
+  }
+  frame();
+</script>
+</body>
+</html>
